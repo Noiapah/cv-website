@@ -10,6 +10,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="styles.css" />
+    <link rel="stylesheet" href="monet.css" media="screen" />
   </head>
   <body>
     <a class="skip-link" href="#main">Skip to content</a>
@@ -20,6 +21,7 @@
         <a href="#experience">Experience</a>
         <a href="#education">Education</a>
         <a href="#toolkit">Skills</a>
+        <button class="view-toggle" type="button" aria-pressed="false" hidden>Monet view</button>
       </nav>
       <a class="header-contact" href="mailto:noiapah@protonmail.com">Get in touch <span aria-hidden="true">↗</span></a>
     </header>
@@ -28,7 +30,7 @@
       <section class="hero" id="top" aria-labelledby="profile-title">
         <div class="hero-copy">
           <p class="eyebrow"><span class="location-dot" aria-hidden="true"></span>Oslo, Norway <span class="eyebrow-divider">/</span> Computer engineer</p>
-          <h1 id="profile-title">Noah Cornelius<br /> Sørli<span class="name-period">.</span></h1>
+          <h1 id="profile-title">Noah Cornelius<br /> <span class="hero-surname">Sørli<span class="name-period">.</span></span></h1>
           <p class="hero-role">Full-stack developer</p>
           <p class="hero-intro">I build understandable software, from user interfaces to secure APIs. My background combines computer engineering with customer-facing technology support since 2021.</p>
           <p class="print-contact"><a href="mailto:noiapah@protonmail.com">noiapah@protonmail.com</a> · Oslo, Norway</p>
@@ -40,6 +42,10 @@
             <a href="https://github.com/Noiapah" target="_blank" rel="noopener noreferrer">GitHub <span aria-hidden="true">↗</span></a>
             <a href="https://www.linkedin.com/in/noah-cornelius-s%C3%B8rli-174543240" target="_blank" rel="noopener noreferrer">LinkedIn <span aria-hidden="true">↗</span></a>
           </nav>
+        </div>
+        <div class="monet-garden" hidden>
+          <div class="monet-water" aria-hidden="true"><canvas></canvas></div>
+          <button class="reflection-toggle" type="button">Pause reflections</button>
         </div>
         <aside class="profile-summary" aria-label="Profile at a glance">
           <p class="eyebrow">At a glance</p>
@@ -233,5 +239,6 @@
     </dialog>
 
     <script src="script.js"></script>
+    <script src="monet.js"></script>
   </body>
 </html>

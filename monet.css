@@ -23,8 +23,9 @@
   border: 1px solid var(--line);
   border-radius: 999px;
   color: var(--green);
+  touch-action: manipulation;
   white-space: nowrap;
-  transition: background-color .2s, border-color .2s;
+  transition: background-color .12s, border-color .12s;
 }
 
 .view-toggle::before {
@@ -38,6 +39,7 @@
 }
 
 .view-toggle:hover { background-color: var(--white); border-color: var(--green); }
+.view-toggle:is(:active, [data-pressing]) { background-color: var(--accent); box-shadow: inset 0 0 0 1px currentColor; }
 
 [data-view="monet"] {
   --paper: #f4f1e6;
@@ -63,9 +65,10 @@
 
 [data-view="monet"] .site-header { border-color: #aabaae; }
 [data-view="monet"] .brand-mark { background: var(--green); color: var(--white); }
-[data-view="monet"] .view-toggle { background: #eae5f2; border-color: #938ba9; color: #49436a; }
-[data-view="monet"] .view-toggle::before { box-shadow: 0 0 0 2px #eae5f2, 0 0 0 3px currentColor; }
-[data-view="monet"] .view-toggle:hover { background: #e0d9ec; }
+.view-toggle[aria-pressed="true"] { background: #eae5f2; border-color: #938ba9; color: #49436a; }
+.view-toggle[aria-pressed="true"]::before { box-shadow: 0 0 0 2px #eae5f2, 0 0 0 3px currentColor; }
+.view-toggle[aria-pressed="true"]:hover { background: #e0d9ec; }
+.view-toggle[aria-pressed="true"]:is(:active, [data-pressing]) { background: #d6cce6; }
 
 [data-view="monet"] .hero {
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
@@ -122,7 +125,16 @@
     linear-gradient(155deg, #c2d1b4 4%, #749a93 47%, #6f7f9b 85%);
 }
 
-.monet-water canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.monet-water canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  transition: opacity .18s ease-out;
+}
+
+.monet-water canvas[data-painted] { opacity: 1; }
 
 .monet-water::before,
 .monet-water::after {
@@ -286,13 +298,19 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
+  .view-toggle:is(:active, [data-pressing])::before { transform: scale(.8); }
   .monet-water::before { animation: reflection-drift 17s ease-in-out infinite alternate; }
   .monet-water::after { animation: reflection-drift 23s ease-in-out infinite alternate-reverse; }
   .monet-garden[data-paused] .monet-water::before,
   .monet-garden[data-paused] .monet-water::after { animation-play-state: paused; }
 
+  .is-view-changing {
+    --monet-ripple-duration: 460ms;
+    --monet-ripple-feather: clamp(22px, 7vmin, 72px);
+  }
+
   .is-view-changing::view-transition { pointer-events: none; }
-  .is-view-changing::view-transition-group(root) { animation-duration: 820ms; }
+  .is-view-changing::view-transition-group(root) { animation-duration: var(--monet-ripple-duration); }
   .is-view-changing::view-transition-image-pair(root) { isolation: isolate; }
   .is-view-changing::view-transition-old(root),
   .is-view-changing::view-transition-new(root) { mix-blend-mode: normal; }
@@ -300,12 +318,13 @@
 
   .is-view-changing::view-transition-new(root) {
     mask-image: radial-gradient(circle at var(--monet-ripple-x, 50%) var(--monet-ripple-y, 0%),
-      black max(0px, calc(var(--monet-ripple-size) - 12vmin)), transparent var(--monet-ripple-size));
-    animation: monet-ripple 820ms cubic-bezier(.36, 0, .35, 1) both;
+      black calc(var(--monet-ripple-size) - var(--monet-ripple-feather)), transparent var(--monet-ripple-size));
+    animation: monet-ripple var(--monet-ripple-duration) cubic-bezier(.2, .7, .27, 1) both;
   }
 
   @keyframes monet-ripple {
-    to { --monet-ripple-size: calc(var(--monet-ripple-end, 145vmax) + 12vmin); }
+    from { --monet-ripple-size: calc(var(--monet-ripple-feather) + 40px); }
+    to { --monet-ripple-size: calc(var(--monet-ripple-end) + var(--monet-ripple-feather)); }
   }
 
   @keyframes reflection-drift {

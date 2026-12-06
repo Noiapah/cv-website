@@ -4,24 +4,17 @@ const garden = document.querySelector(".monet-garden");
 const waterCanvas = garden.querySelector("canvas");
 const reflectionToggle = garden.querySelector(".reflection-toggle");
 const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
-let changingView = false;
+let monetRequested = false;
+let cancelSwitch;
+let idlePaint;
 
 function paintWater() {
-  const width = waterCanvas.clientWidth;
-  const height = waterCanvas.clientHeight;
-  if (!width || !height) return;
+  if (waterCanvas.hasAttribute("data-painted")) return;
 
   const context = waterCanvas.getContext("2d");
   if (!context) return;
 
-  const pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
-  const bitmapWidth = Math.round(width * pixelRatio);
-  const bitmapHeight = Math.round(height * pixelRatio);
-  if (waterCanvas.width === bitmapWidth && waterCanvas.height === bitmapHeight && waterCanvas.hasAttribute("data-painted")) return;
-
-  waterCanvas.width = bitmapWidth;
-  waterCanvas.height = bitmapHeight;
-  context.setTransform(bitmapWidth, 0, 0, bitmapHeight, 0, 0);
+  context.setTransform(waterCanvas.width, 0, 0, waterCanvas.height, 0, 0);
 
   // A fixed seed keeps the brushwork in place during a resize or view change.
   let seed = 149;
@@ -97,13 +90,19 @@ function paintWater() {
   waterCanvas.dataset.painted = "";
 }
 
-function showMonetView(enabled) {
-  if (enabled) root.dataset.view = "monet";
+function applyRequestedView() {
+  if (monetRequested) root.dataset.view = "monet";
   else delete root.dataset.view;
 
-  viewToggle.setAttribute("aria-pressed", String(enabled));
-  garden.hidden = !enabled;
-  if (enabled) paintWater();
+  garden.hidden = !monetRequested;
+}
+
+function paintWaterAfterFrame() {
+  if (!monetRequested || waterCanvas.hasAttribute("data-painted")) return;
+  // Let the new view reach the screen before drawing a cold canvas.
+  requestAnimationFrame(() => setTimeout(() => {
+    if (monetRequested && !cancelSwitch) paintWater();
+  }, 0));
 }
 
 function setRippleOrigin() {
@@ -118,38 +117,65 @@ function setRippleOrigin() {
   root.style.setProperty("--monet-ripple-end", `${Math.hypot(farthestX, farthestY)}px`);
 }
 
-viewToggle.addEventListener("click", async () => {
-  if (changingView) return;
-  const enabled = root.dataset.view !== "monet";
+viewToggle.addEventListener("pointerdown", (event) => {
+  if (event.button === 0) viewToggle.setAttribute("data-pressing", "");
+});
 
-  if (reducedMotion.matches) {
-    showMonetView(enabled);
+for (const event of ["pointerup", "pointercancel", "pointerleave"]) {
+  viewToggle.addEventListener(event, () => viewToggle.removeAttribute("data-pressing"));
+}
+
+viewToggle.addEventListener("click", async () => {
+  monetRequested = !monetRequested;
+  viewToggle.setAttribute("aria-pressed", String(monetRequested));
+
+  if (idlePaint !== undefined) {
+    window.cancelIdleCallback(idlePaint);
+    idlePaint = undefined;
+  }
+
+  if (cancelSwitch) {
+    cancelSwitch();
+    applyRequestedView();
     return;
   }
 
-  changingView = true;
+  if (reducedMotion.matches) {
+    applyRequestedView();
+    paintWaterAfterFrame();
+    return;
+  }
+
   try {
     if (typeof document.startViewTransition === "function" && typeof CSS.registerProperty === "function" &&
         CSS.supports("mask-image", "radial-gradient(black, transparent)")) {
       setRippleOrigin();
       root.classList.add("is-view-changing");
-      await document.startViewTransition(() => showMonetView(enabled)).finished;
+      const transition = document.startViewTransition(applyRequestedView);
+      // An early reversal skips the snapshots and rejects this promise.
+      transition.ready.catch(() => {});
+      cancelSwitch = () => transition.skipTransition();
+      await transition.finished;
     } else {
-      showMonetView(enabled);
-      const fade = document.querySelector("main").animate?.([{ opacity: .48 }, { opacity: 1 }], {
-        duration: 340,
+      applyRequestedView();
+      const fade = document.querySelector("main").animate?.([{ opacity: .65 }, { opacity: 1 }], {
+        duration: 220,
         easing: "ease-out",
       });
-      await fade?.finished;
+      if (fade) {
+        cancelSwitch = () => fade.cancel();
+        await fade.finished;
+      }
     }
   } catch {
-    showMonetView(enabled);
+    applyRequestedView();
   } finally {
     root.classList.remove("is-view-changing");
     root.style.removeProperty("--monet-ripple-x");
     root.style.removeProperty("--monet-ripple-y");
     root.style.removeProperty("--monet-ripple-end");
-    changingView = false;
+    cancelSwitch = undefined;
+    paintWaterAfterFrame();
   }
 });
 
@@ -158,5 +184,8 @@ reflectionToggle.addEventListener("click", () => {
   reflectionToggle.textContent = paused ? "Resume reflections" : "Pause reflections";
 });
 
-if (typeof ResizeObserver === "function") new ResizeObserver(paintWater).observe(waterCanvas);
 viewToggle.hidden = false;
+idlePaint = window.requestIdleCallback?.(() => {
+  idlePaint = undefined;
+  paintWater();
+});
